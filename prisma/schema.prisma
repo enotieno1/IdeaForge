@@ -1,0 +1,99 @@
+// IdeaForge — Prisma Schema
+// Phase 1 implements: User, Account, Session, VerificationToken (auth)
+// Later phases (Idea, Project, Challenge, Chat, Subscription, etc.) are
+// stubbed below as comments so the schema can grow without breaking early work.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  BUSINESS
+  ENTERPRISE
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String? // null for OAuth-only users
+  role          Role      @default(USER)
+  plan          PlanTier  @default(FREE)
+
+  createdAt DateTime @updatedAt @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Forward-looking models (added incrementally in later phases):
+// model Idea            { ... }  // Phase 3–4
+// model Project          { ... }  // Phase 4
+// model JournalEntry     { ... }  // Phase 4 (Idea Journal)
+// model Challenge        { ... }  // Phase 5
+// model ChatMessage      { ... }  // Phase 6 (AI Mentor)
+// model Workspace        { ... }  // Phase 7 (Team Collaboration)
+// model Comment          { ... }  // Phase 7
+// model Document         { ... }  // Phase 9 (Document Generator)
+// model Subscription     { ... }  // Phase 8 (Stripe)
+// model Payment          { ... }  // Phase 8
+// model Notification     { ... }  // Phase 8
+// model Achievement       { ... }  // Phase 5
+// ---------------------------------------------------------------------------
